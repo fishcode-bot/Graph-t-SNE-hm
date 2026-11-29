@@ -7,6 +7,7 @@ extern "C" {
 #include <vector>
 #include <cstdlib>
 #include <omp.h>
+#include <cstring>
 
 static double now() {
     using namespace std::chrono;
@@ -376,7 +377,16 @@ static void assemble(int64_t n, const std::vector<double> &Fattr,
     }
 }
 
-
+static bool save_array(const char *path, const double *a, int64_t len) {
+    FILE *f = fopen(path, "wb");
+    if (!f) {
+        fprintf(stderr, "cannot open %s for writing\n", path);
+        return false;
+    }
+    size_t written = fwrite(a, sizeof(double), (size_t)len, f);
+    fclose(f);
+    return written == (size_t)len;
+}
 
 
 
@@ -627,7 +637,19 @@ for (int64_t k = 0; k < 2 * W.n; k++) {
 }
 printf("assemble max diff: %g\n", maxdiff);
 
+const char *slash = strrchr(argv[1], '/');
+const char *name = slash ? slash + 1 : argv[1];
 
+char path[512];
+snprintf(path, sizeof(path), "results/%s_beta.bin", name);
+bool ok1 = save_array(path, beta.data(), W.n);
+snprintf(path, sizeof(path), "results/%s_Fattr.bin", name);
+bool ok2 = save_array(path, Fattr.data(), 2 * W.n);
+snprintf(path, sizeof(path), "results/%s_Frep.bin", name);
+bool ok3 = save_array(path, Frep_bh.data(), 2 * W.n);
+snprintf(path, sizeof(path), "results/%s_Z.bin", name);
+bool ok4 = save_array(path, &Z_bh, 1);
+printf("results saved: %s\n", (ok1 && ok2 && ok3 && ok4) ? "yes" : "no");
 
 free_graph(&W);
 
