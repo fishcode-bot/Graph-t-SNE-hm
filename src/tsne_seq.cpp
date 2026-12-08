@@ -6,7 +6,6 @@ extern "C" {
 #include <cmath>
 #include <vector>
 #include <cstdlib>
-#include <omp.h>
 #include <cstring>
 
 static double now() {
@@ -125,7 +124,6 @@ static int64_t find_pos(const graph_t &W, int64_t j, int64_t i) {
 
 static void attraction(const graph_t &W, const std::vector<double> &P,
                        const double *Y, std::vector<double> &Fattr) {
-#pragma omp parallel for schedule(dynamic, 64) 
     for (int64_t i = 0; i < W.n; i++) {
         double fx = 0, fy = 0;
         for (int64_t k = W.colptr[i]; k < W.colptr[i+1]; k++) {
@@ -144,7 +142,6 @@ static void attraction(const graph_t &W, const std::vector<double> &P,
 
 static double repulsion_exact(int64_t n, const double *Y, std::vector<double> &Frep) {
     double Z = 0;
-    #pragma omp parallel for reduction(+:Z)
     for (int64_t i = 0; i < n; i++) {
         double fx = 0, fy = 0;
         for (int64_t j = 0; j < n; j++) {
@@ -171,7 +168,6 @@ static double leaf_indices(int64_t n, const double *Y, int L, std::vector<int64_
     double xmin = Y[0], xmax = xmin;
     double ymin = Y[1], ymax = ymin;
    
-   #pragma omp parallel for reduction(min:xmin,ymin) reduction(max:xmax,ymax )
    for (int64_t i = 0; i < n; i++) {
     double x = Y[2*i], y = Y[2*i+1];
     if (x> xmax) xmax = x;
@@ -189,7 +185,6 @@ static double leaf_indices(int64_t n, const double *Y, int L, std::vector<int64_
     else side = wx;
 
     int64_t m = (int64_t)1 << L;   
-    #pragma omp parallel for   
     for (int64_t i = 0; i < n; i++) {
     int64_t cx = (int64_t)((Y[2*i]   - xmin) / side * m);
     int64_t cy = (int64_t)((Y[2*i+1] - ymin) / side * m);
@@ -205,9 +200,7 @@ static void counting_sort(int64_t n, int64_t nleaves,
                           const std::vector<int64_t> &leaf,
                           std::vector<int64_t> &start,
                           std::vector<int64_t> &order) {
-    #pragma omp parallel for
     for (int64_t i= 0; i< n ; i++){
-        #pragma omp atomic
         start[leaf[i] + 1]++ ;
         }
     for (int64_t c= 0; c<nleaves ; c++){
@@ -235,7 +228,6 @@ static void centers_of_mass(int64_t n, const double *Y, int L,
         sx[l].assign(cells, 0.0);
         sy[l].assign(cells, 0.0);
     }
-    #pragma omp parallel for schedule(dynamic, 256)
     for (int64_t c = 0; c< (int64_t)1 << (2*L); c++){
        
         for (int64_t t= start[c]; t< start[c+1]; t++){
@@ -248,7 +240,6 @@ static void centers_of_mass(int64_t n, const double *Y, int L,
 }
     for (int64_t l= L-1; l >= 0; l--){
     int64_t m = 1<< l;
-    #pragma omp parallel for collapse(2)
     for (int64_t cy = 0; cy < m; cy++){
       for (int64_t cx = 0; cx < m; cx++){
         int64_t g = cy*m + cx;
@@ -284,7 +275,6 @@ static double repulsion_bh(int64_t n, const double *Y, int L, double side, doubl
 
     double Z = 0.0;
 
-    #pragma omp parallel for schedule(dynamic, 64) reduction(+:Z)
     for (int64_t i = 0; i < n; i++) {
         double yi_x = Y[2*i];
         double yi_y = Y[2*i + 1];
@@ -371,7 +361,6 @@ static double repulsion_bh(int64_t n, const double *Y, int L, double side, doubl
 
 static void assemble(int64_t n, const std::vector<double> &Fattr,
                      const std::vector<double> &Frep, std::vector<double> &grad){
-    #pragma omp parallel for
     for (int64_t k =0; k< 2*n; k++ ){
         grad[k] = 4 * (Fattr[k] - Frep[k]);
     }
@@ -432,7 +421,6 @@ for (int64_t i = 0; i < W.n; i++) {
 std::vector<double> beta(W.n);
 
 double t0 = now();
-#pragma omp parallel for schedule(dynamic, 16)
 for (int64_t i = 0; i < W.n; i++) {
     beta[i] = find_beta(W, i, S.u);
 }
@@ -448,7 +436,6 @@ for (int64_t i = 0; i < W.n; i++) {
 printf("max beta error: %g\n", maxerr);
     
 std::vector<double> pc(W.nnz);
-#pragma omp parallel for schedule(dynamic, 16)
 for (int64_t i = 0; i < W.n; i++) {
     row_probs(W, i, beta[i], pc);
 }  
@@ -472,7 +459,6 @@ for (int64_t i = 0; i < W.n; i++)
 printf("rows sorted: %s\n", sorted ? "yes" : "no"); 
     
 std::vector<double> P(W.nnz);
-#pragma omp parallel for schedule(dynamic, 16)
 for (int64_t i = 0; i < W.n; i++) {
     for (int64_t k = W.colptr[i]; k < W.colptr[i+1]; k++) {
         int64_t j = W.row[k];
