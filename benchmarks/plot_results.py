@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+
 import csv
 import os
 import matplotlib.pyplot as plt
